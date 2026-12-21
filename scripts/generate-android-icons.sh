@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SRC="public/app-icon.png"
-RES_DIR="android/app/src/main/res"
+RES_DIR="${1:-android-res}"
 BG_COLOR="#0F2465"
 
 if [ ! -f "$SRC" ]; then
@@ -24,19 +24,19 @@ generate_density() {
   mkdir -p "$out_dir"
 
   # Legacy square icon
-  convert "$SRC" -resize "${legacy_size}x${legacy_size}!" -strip "${out_dir}/ic_launcher.png"
+  convert "$SRC" -resize "${legacy_size}x${legacy_size}!" -strip -define png:compression-level=9 "${out_dir}/ic_launcher.png"
 
   # Legacy round icon (masked circle)
   local half=$((legacy_size / 2))
   convert "$SRC" -resize "${legacy_size}x${legacy_size}!" \
     \( -size "${legacy_size}x${legacy_size}" xc:none -fill white -draw "circle ${half},${half} ${half},0" \) \
-    -alpha off -compose CopyOpacity -composite -strip \
+    -alpha off -compose CopyOpacity -composite -strip -define png:compression-level=9 \
     "${out_dir}/ic_launcher_round.png"
 
   # Adaptive foreground icon centered with generous safe-zone margin
   convert -size "${fg_size}x${fg_size}" "xc:${BG_COLOR}" \
     \( "$SRC" -resize "${inner_size}x${inner_size}!" \) \
-    -gravity center -compose over -composite -strip \
+    -gravity center -compose over -composite -strip -define png:compression-level=9 \
     "${out_dir}/ic_launcher_foreground.png"
 }
 

@@ -5,6 +5,10 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-android:
     runs-on: ubuntu-latest
@@ -18,46 +22,50 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Cache npm downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json', 'package.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-
+
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Install web dependencies
         run: |
           if [ -f package-lock.json ]; then
-            npm ci --no-audit --no-fund
+            npm ci --prefer-offline --no-audit --no-fund
           else
-            npm install --no-audit --no-fund
+            npm install --prefer-offline --no-audit --no-fund
           fi
 
       - name: Build static web bundle (dist/)
         run: npm run build
 
       - name: Install Capacitor 7 CLI and Android platform
-        run: npm install --no-save --no-audit --no-fund @capacitor/core@7.6.11 @capacitor/cli@7.6.11 @capacitor/android@7.6.11
+        run: npm install --prefer-offline --no-save --no-audit --no-fund @capacitor/core@7.6.11 @capacitor/cli@7.6.11 @capacitor/android@7.6.11
 
-      - name: Sync Android Capacitor project
+      - name: Sync Android Capacitor project and apply launcher icons
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
           fi
           npx cap sync android
-
-      - name: Generate Android launcher icons
-        run: |
-          if ! command -v convert >/dev/null 2>&1; then
-            sudo apt-get update && sudo apt-get install -y imagemagick
-          fi
-          bash scripts/generate-android-icons.sh
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x android/gradlew
+          cp -rf android-res/. android/app/src/main/res/
 
       - name: Build Debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --parallel --build-cache
 
       - name: Rename APK to Arama.apk
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Arama.apk
@@ -67,4 +75,6 @@ jobs:
         with:
           name: Arama
           path: Arama.apk
+          compression-level: 0
+          if-no-files-found: error
           retention-days: 30

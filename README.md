@@ -43,7 +43,7 @@ npm run build
 
 ## Build Android (APK)
 
-O workflow em `.github/workflows/android-build.yml` compila o bundle estático, gera todos os ícones Android a partir de `public/app-icon.png` (`scripts/generate-android-icons.sh`), sincroniza o Capacitor 7 e publica o artefato **`Arama`** contendo **`Arama.apk`**.
+O workflow em `.github/workflows/android-build.yml` compila o bundle estático, copia os ícones pré-gerados em `android-res/` (regeneráveis localmente com `bash scripts/generate-android-icons.sh`), sincroniza o Capacitor 7 e publica o artefato **`Arama`** contendo **`Arama.apk`**.
 
 Consulte os guias detalhados:
 - [`docs/ANDROID_BUILD.md`](docs/ANDROID_BUILD.md) — Debug APK, assinatura de Release e instalação no celular.
