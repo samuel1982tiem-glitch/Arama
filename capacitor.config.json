@@ -1,0 +1,12 @@
+{
+  "appId": "br.edu.arama.app",
+  "appName": "ARAMA",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#F7F7F5"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

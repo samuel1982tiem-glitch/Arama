@@ -10,8 +10,8 @@ O workflow já está configurado em `.github/workflows/android-build.yml`:
 
 1. Envie o repositório para o GitHub (branch `main` ou `master`).
 2. Abra a aba **Actions** no GitHub e execute **Build Android Debug APK (ARAMA)** (ou aguarde o disparo automático no push).
-3. Ao final do job, baixe o artefato **`ARAMA-debug-apk`**.
-4. Extraia o arquivo `app-debug.apk`.
+3. Ao final do job, baixe o artefato **`Arama`**.
+4. Extraia o arquivo `Arama.apk`.
 
 Todas as dependências (Node.js 22, Java 21, Capacitor 7 e Gradle) são baixadas durante a execução no runner do GitHub — nada precisa estar instalado no celular.
 
@@ -22,7 +22,7 @@ Pré-requisitos: Node.js 22+, Java 21 (Temurin) e Android SDK instalado.
 ```bash
 npm ci
 npm run build
-npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+npm install --no-save @capacitor/core@7.6.11 @capacitor/cli@7.6.11 @capacitor/android@7.6.11
 npx cap add android   # apenas na primeira vez
 npx cap sync android
 cd android
