@@ -223,6 +223,7 @@ export default function App() {
       <main className="flex-1 pb-20 md:pb-12">
         {activeLesson && activeView === 'course' ? (
           <LessonPlayer
+            key={activeLesson.id}
             lesson={activeLesson}
             showVowels={progress.preferences.showVowels}
             showTransliteration={progress.preferences.showTransliteration}
@@ -240,7 +241,7 @@ export default function App() {
               nextLessonAfterActive
                 ? () => {
                     setActiveLesson(nextLessonAfterActive);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    window.scrollTo({ top: 0, behavior: 'auto' });
                   }
                 : undefined
             }

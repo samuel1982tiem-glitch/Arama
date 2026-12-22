@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, RotateCcw } from 'lucide-react';
 import { Lesson, ExerciseItem } from '../data/types';
 import { AramaicBlock, AramaicText } from './AramaicText';
@@ -38,6 +38,12 @@ export function LessonPlayer({
     total: number;
     passed: boolean;
   } | null>(null);
+
+  useEffect(() => {
+    setStage('study');
+    setAssessmentResult(null);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [lesson.id]);
 
   const handleAssessmentDone = (pct: number, correct: number, total: number) => {
     const passed = pct >= lesson.passingScorePercent;
