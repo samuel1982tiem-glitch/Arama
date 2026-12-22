@@ -225,7 +225,7 @@ export function LetterPracticePad() {
                   }
                 );
               }}
-              title="Ouvir pronúncia por IA (requer internet na 1ª vez)"
+              title="Ouvir pronúncia offline (áudio pré-gerado por IA)"
               className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#d6d6d0] dark:border-[#343a36] bg-[#f7f7f5] dark:bg-[#1e221f] text-[#1e40af] dark:text-[#60a5fa] hover:bg-[#eff6ff] dark:hover:bg-[#172554] transition-colors cursor-pointer"
             >
               {audioStatus === 'loading' ? (
@@ -235,10 +235,10 @@ export function LetterPracticePad() {
               )}
               <span>
                 {audioStatus === 'loading'
-                  ? 'Gerando...'
+                  ? 'Carregando...'
                   : audioStatus === 'playing'
                   ? 'Parar'
-                  : 'Ouvir (IA)'}
+                  : 'Ouvir'}
               </span>
             </button>
           </div>

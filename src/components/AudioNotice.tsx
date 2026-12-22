@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Pause, Square, Volume2, Loader2, ChevronDown, ChevronUp, Wifi } from 'lucide-react';
 import { AudioMetadata, CONFIDENCE_LABELS } from '../data/types';
 import {
+  getBundledAudioUrl,
   isAiClipCached,
   playAiPronunciation,
   stopAllAramaicAudio,
@@ -31,8 +32,6 @@ export function AudioNotice({
   const [isCached, setIsCached] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const hasBundledAudio = Boolean(audio.bundledAudioUrl);
-
   const request = useMemo(
     () => ({
       aramaicPointed,
@@ -44,20 +43,26 @@ export function AudioNotice({
     [aramaicPointed, aramaicUnpointed, transliteration, audio.ipa, audio.dialect]
   );
 
+  const hasExplicitBundledAudio = Boolean(audio.bundledAudioUrl);
+  const bundledManifestUrl = useMemo(() => getBundledAudioUrl(request), [request]);
+  const isAvailableOffline = hasExplicitBundledAudio || Boolean(bundledManifestUrl) || isCached;
+
   useEffect(() => {
     let active = true;
     setState('idle');
     setErrorMsg(null);
-    if (!hasBundledAudio) {
+    if (!hasExplicitBundledAudio && !bundledManifestUrl) {
       void isAiClipCached(request).then((hit) => {
         if (active) setIsCached(hit);
       });
+    } else {
+      setIsCached(true);
     }
     return () => {
       active = false;
       stopAllAramaicAudio();
     };
-  }, [hasBundledAudio, request]);
+  }, [hasExplicitBundledAudio, bundledManifestUrl, request]);
 
   const toggleBundled = () => {
     const el = audioRef.current;
@@ -74,7 +79,7 @@ export function AudioNotice({
     }
   };
 
-  const toggleAi = async () => {
+  const togglePlay = async () => {
     if (state === 'playing_ai' || state === 'loading') {
       stopAllAramaicAudio();
       setState('idle');
@@ -103,7 +108,7 @@ export function AudioNotice({
     <div className="rounded-lg bg-[#f2f2ee] dark:bg-[#1e221f] border border-[#e4e4e0] dark:border-[#2d322e] p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          {hasBundledAudio ? (
+          {hasExplicitBundledAudio ? (
             <>
               <audio
                 ref={audioRef}
@@ -123,14 +128,30 @@ export function AudioNotice({
                 )}
                 <span>{state === 'playing_bundled' ? 'Pausar' : 'Ouvir offline'}</span>
               </button>
-              <Volume2 className="w-3.5 h-3.5 text-[#5b5e58] dark:text-[#9ba09a] shrink-0" />
+              <button
+                type="button"
+                onClick={() => setSlow((v) => !v)}
+                aria-pressed={slow}
+                title="Alternar velocidade lenta para estudo"
+                className={`min-h-[36px] px-2.5 py-1.5 rounded-md border text-xs font-medium transition-colors cursor-pointer shrink-0 ${
+                  slow
+                    ? 'border-[#1e40af] bg-[#eff6ff] text-[#1e40af] dark:bg-[#172554] dark:border-[#60a5fa] dark:text-[#bfdbfe]'
+                    : 'border-[#d6d6d0] dark:border-[#343a36] bg-transparent text-[#5b5e58] dark:text-[#9ba09a] hover:bg-[#e7e7e2] dark:hover:bg-[#282d29]'
+                }`}
+              >
+                {slow ? '0.7×' : '1.0×'}
+              </button>
             </>
           ) : (
             <>
               <button
                 type="button"
-                onClick={() => void toggleAi()}
-                title="Gerar e reproduzir pronúncia em aramaico por inteligência artificial (requer internet na primeira reprodução)"
+                onClick={() => void togglePlay()}
+                title={
+                  bundledManifestUrl
+                    ? 'Ouvir pronúncia offline (áudio pré-gerado por IA)'
+                    : 'Gerar e reproduzir pronúncia por IA (requer internet na primeira reprodução)'
+                }
                 className={`min-h-[36px] px-3 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
                   state === 'playing_ai' || state === 'loading'
                     ? 'bg-[#171816] text-white dark:bg-[#eceeeb] dark:text-[#101211]'
@@ -149,6 +170,8 @@ export function AudioNotice({
                     ? 'Gerando...'
                     : state === 'playing_ai'
                     ? 'Parar'
+                    : bundledManifestUrl
+                    ? 'Ouvir offline'
                     : 'Ouvir (IA)'}
                 </span>
               </button>
@@ -169,8 +192,8 @@ export function AudioNotice({
 
               {!compact && (
                 <span className="inline-flex items-center gap-1 text-[11px] text-[#5b5e58] dark:text-[#9ba09a]">
-                  {isCached ? (
-                    <span>Salvo no dispositivo</span>
+                  {isAvailableOffline ? (
+                    <span>Áudio offline (IA)</span>
                   ) : (
                     <>
                       <Wifi className="w-3 h-3 shrink-0" />
@@ -235,9 +258,11 @@ export function AudioNotice({
             <dt className="text-[#5b5e58] dark:text-[#9ba09a]">Base</dt>
             <dd className="font-medium text-[#171816] dark:text-[#eceeeb]">{audio.pronunciationBasis}</dd>
           </div>
-          {!hasBundledAudio && (
+          {!hasExplicitBundledAudio && (
             <div className="sm:col-span-2 pt-1 text-[#5b5e58] dark:text-[#9ba09a] leading-relaxed">
-              Áudio gerado sob demanda por IA de voz (Gemini TTS) guiada pela escrita aramaica vocalizada, transliteração acadêmica e dialeto histórico. Requer conexão com a internet na primeira reprodução; após gerado, o clipe fica salvo no dispositivo para uso offline. Não se trata de gravação histórica original.
+              {bundledManifestUrl
+                ? 'Áudio pré-gerado por IA de voz (Gemini 3.8 Flash TTS) orientado pela escrita aramaica vocalizada, transliteração acadêmica e dialeto histórico. Empacotado localmente para reprodução 100% offline — não é uma gravação histórica original.'
+                : 'Áudio gerado sob demanda por IA de voz (Gemini TTS). Requer internet na primeira reprodução; após gerado, fica salvo localmente.'}
             </div>
           )}
           {audio.speakerAttribution && (

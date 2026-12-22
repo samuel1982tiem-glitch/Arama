@@ -299,7 +299,10 @@ export const LEVELS_1_TO_3: CourseLevel[] = [
             type: 'listening_phonetic',
             topicTag: 'Transliteração',
             prompt: 'Qual palavra corresponde à guia fonética reconstruída "/ʃlaːm/ (shlám)"?',
-            audio: makeAudio('/ʃlaːm/', 'shlám', 'Judaico Palestinense (séc. I)', 'Séc. I d.C.', 'alta', 'CAL (šlm)'),
+            audio: {
+              ...makeAudio('/ʃlaːm/', 'shlám', 'Judaico Palestinense (séc. I)', 'Séc. I d.C.', 'alta', 'CAL (šlm)'),
+              bundledAudioUrl: '/audio/generated/d23e78dbdeb2.mp3',
+            },
             options: ['שְׁלָם (šlām)', 'לַחְמָא (laḥmā)', 'גַּבְרָא (gabrā)', 'אַבָּא (ʾabbā)'],
             correctAnswer: 'שְׁלָם (šlām)',
             explanationPt: 'O som inicial "sh" (/ʃ/) corresponde a שׁ (shin) e a vogal longa ā corresponde a šlām.',

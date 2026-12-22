@@ -2,7 +2,7 @@
 
 > Aprenda a língua da época de Jesus.
 
-**ARAMA** é um aplicativo educacional offline-first para falantes de português brasileiro aprenderem o aramaico histórico associado à Galileia e à Judeia do século I d.C. — indo do alfabeto em escrita quadrada até leitura, tradução e comparação dialetal.
+**ARAMA** é um aplicativo educacional 100% offline para falantes de português brasileiro aprenderem o aramaico histórico associado à Galileia e à Judeia do século I d.C. — indo do alfabeto em escrita quadrada até leitura, tradução e comparação dialetal.
 
 ## Recursos
 
@@ -18,33 +18,31 @@
 - **Teclado virtual aramaico (RTL):** integrado às telas de prática de tradução e exercícios de preenchimento para facilitar a digitação em dispositivos sem teclado hebraico/aramaico configurado.
 - **Prática e tradução offline** com fila de revisão espaçada, tradução PT ↔ Aramaico, montagem de frases em RTL e notas de incerteza.
 - **Gramática histórica** com alternância de sinais vocálicos pedagógicos (*niqqud*) e transliteração.
-- **Pronúncia por IA com cache local (requer internet na 1ª reprodução):**
-  - Disponível no **dicionário**, nos **exemplos e exercícios das lições** e no **caderno do alfabeto**, com alternância de velocidade (`1.0×` / `0.7×`).
-  - O áudio é gerado sob demanda por uma rota de servidor (`POST /api/pronounce`) usando **Gemini TTS** (`gemini-3.8-flash-lite-tts`), orientado pela escrita aramaica vocalizada, transliteração acadêmica, fonologia AFI e dialeto histórico — oferecendo pronúncia mais natural e precisa do que síntese local por formantes.
-  - **Uso de internet e offline:** o conteúdo do curso, dicionário, gramática, exercícios e guias fonéticos escritos funcionam **100% offline**. **Apenas a primeira geração de cada pronúncia por IA exige conexão com a internet.** Depois de gerado, o áudio (WAV 24 kHz) é salvo automaticamente no dispositivo (IndexedDB) e pode ser reproduzido **offline** nas próximas vezes.
-  - **Transparência histórica:** o áudio por IA é claramente identificado como reconstrução assistida por inteligência artificial, nunca apresentado como gravação histórica original. Quando houver gravações acadêmicas licenciadas empacotadas em `public/audio/`, elas têm prioridade automática sobre a geração por IA.
+- **Pronúncia por IA empacotada 100% offline (640 áudios MP3, ~1,9 MB):**
+  - Todas as palavras do **dicionário**, **alfabeto**, **exemplos das lições** e **exercícios fonéticos** já vêm com áudio MP3 pré-gerado por **Gemini 3.8 Flash TTS** dentro de `public/audio/generated/`, mapeado via `src/data/audio-manifest.json`.
+  - Funciona **completamente offline** no navegador e dentro do **APK Android (`Arama.apk`)** — sem precisar de servidor externo nem conexão com a internet.
+  - Controle de velocidade (`1.0×` / `0.7×`) para estudo detalhado.
+  - **Transparência histórica:** os clipes são claramente identificados como reconstrução pré-gerada por inteligência artificial (orientada pela escrita vocalizada, transliteração acadêmica e dialeto), nunca como gravação histórica original. Gravações acadêmicas licenciadas futuras em `public/audio/` continuam tendo prioridade automática.
+  - *Fallback opcional:* para futuros termos ainda não incluídos no pacote offline, o servidor web (`server.ts`, rota `POST /api/pronounce`) pode gerar áudio sob demanda via internet e salvá-lo em cache local (IndexedDB).
 - **Sem contas, anúncios ou assinaturas:** progresso salvo localmente em IndexedDB (com fallback em `localStorage`) e backup/restauração em JSON.
 - **Temas claro e escuro** e tour guiado opcional na primeira abertura.
 
 ## Stack técnica
 
 - **Frontend:** React 19 + TypeScript + Vite 8 + Tailwind CSS v4 (exportação estática em `dist/`)
-- **Backend de pronúncia (web):** Express (`server.ts`) + `@google/genai` (Gemini TTS `gemini-3.8-flash-lite-tts` via `v1beta`) com cache em memória no servidor
+- **Áudio offline empacotado:** 640 clipes MP3 mono 24 kHz / 24 kbps (`public/audio/generated/`, ~1,9 MB total) gerados via `scripts/generate-batched-offline-audio.ts`
+- **Backend opcional (web):** Express (`server.ts`) + `@google/genai` (rota `/api/pronounce` para termos futuros não empacotados)
 - **Android:** Capacitor 7 (`capacitor.config.json`) para Android WebView
 - **CI/CD:** GitHub Actions para geração automática do APK Debug (`Arama.apk`)
 
 ## Como executar localmente
-
-Configure as variáveis de ambiente (consulte `.env.example`):
-- `GEMINI_API_KEY` *(obrigatória apenas para o endpoint servidor `/api/pronounce` gerar pronúncias por IA)*
-- `VITE_PRONOUNCE_API_URL` *(opcional; usada somente em builds estáticos/APK Android para apontar a pronúncia por IA a um servidor ARAMA hospedado)*
 
 ```bash
 npm ci
 npm run dev
 ```
 
-O comando `npm run dev` inicia o servidor Express com middleware do Vite na porta `3000`, servindo tanto o aplicativo quanto a rota `/api/pronounce`.
+O comando `npm run dev` inicia o servidor Express com middleware do Vite na porta `3000`. As 640 pronúncias já vêm empacotadas e funcionam sem configurar nenhuma chave de API. (Configure `GEMINI_API_KEY` apenas se desejar gerar novos áudios sob demanda via `/api/pronounce` ou estender o pacote com `npx tsx scripts/generate-batched-offline-audio.ts`.)
 
 Para validar tipos, build estático e iniciar em modo produção:
 
@@ -56,9 +54,9 @@ npm start
 
 ## Build Android (APK)
 
-O workflow em `.github/workflows/android-build.yml` compila o bundle estático, copia os ícones pré-gerados em `android-res/` (regeneráveis localmente com `bash scripts/generate-android-icons.sh`), sincroniza o Capacitor 7 e publica o artefato **`Arama`** contendo **`Arama.apk`**.
+O workflow em `.github/workflows/android-build.yml` compila o bundle estático (incluindo os 640 MP3s de `public/audio/generated/`), copia os ícones pré-gerados em `android-res/` (regeneráveis localmente com `bash scripts/generate-android-icons.sh`), sincroniza o Capacitor 7 e publica o artefato **`Arama`** contendo **`Arama.apk`**.
 
-> **Nota sobre pronúncia por IA no APK Android:** como o APK empacota os arquivos estáticos de `dist/` diretamente no aparelho, todas as lições, dicionário (593 verbetes), gramática, teclado virtual e guias fonéticos escritos funcionam 100% offline. Para habilitar o botão **Ouvir (IA)** dentro do APK instalado, defina `VITE_PRONOUNCE_API_URL` no build apontando para uma instância hospedada do servidor `server.ts` e certifique-se de que o aparelho esteja conectado à internet na primeira reprodução de cada palavra.
+Como os áudios já estão incluídos no APK, **não é necessária internet nem servidor externo** para ouvir as pronúncias no celular.
 
 Consulte os guias detalhados:
 - [`docs/ANDROID_BUILD.md`](docs/ANDROID_BUILD.md) — Debug APK, assinatura de Release e instalação no celular.

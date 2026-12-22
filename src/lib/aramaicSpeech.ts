@@ -1,15 +1,16 @@
+import audioManifest from '../data/audio-manifest.json';
+import { hashAudioKey, makeAudioLookupKey } from './audioKey';
+
 /**
- * AI-based Aramaic pronunciation client with persistent local cache.
+ * Aramaic pronunciation playback client.
  *
- * Calls the server-side Gemini TTS endpoint (`POST /api/pronounce`, powered by
- * `gemini-3.8-flash-lite-tts`) to synthesize natural, historically informed
- * Aramaic audio (WAV 24kHz mono).
- *
- * - First playback of a word/phrase requires internet (and a reachable backend
- *   server; standalone Android APKs can configure `VITE_PRONOUNCE_API_URL`).
- * - Once generated, clips are cached in memory and IndexedDB so repeat
- *   playbacks work instantly and offline.
- * - Real network/API errors are propagated honestly without fake fallback audio.
+ * Resolution order (offline-first):
+ * 1. Pre-generated bundled MP3 clip in `/public/audio/generated/` (640 clips
+ *    covering the entire alphabet, lessons, exercises, and 593 dictionary
+ *    entries — ~1.9 MB total, 100% offline inside web and Android APK).
+ * 2. Local memory + IndexedDB cache for any dynamic server-generated clips.
+ * 3. Optional server-side Gemini TTS endpoint (`POST /api/pronounce`) only for
+ *    future entries not yet bundled in `audio-manifest.json`.
  */
 
 export interface AiPronunciationRequest {
@@ -33,6 +34,7 @@ interface CachedAudio {
   mimeType: string;
 }
 
+const MANIFEST = audioManifest as Record<string, string>;
 const DB_NAME = 'arama-ai-audio-v1';
 const STORE_NAME = 'clips';
 const MAX_MEM_CACHE = 250;
@@ -50,8 +52,19 @@ function getApiEndpoint(): string {
 }
 
 export function getPronunciationCacheKey(req: AiPronunciationRequest): string {
-  const spoken = (req.aramaicPointed || req.aramaicUnpointed || req.transliteration || '').trim();
-  return JSON.stringify([spoken, req.transliteration ?? '', req.ipa, req.dialect]);
+  return makeAudioLookupKey(
+    req.aramaicPointed ?? '',
+    req.aramaicUnpointed ?? '',
+    req.transliteration ?? '',
+    req.ipa,
+    req.dialect
+  );
+}
+
+export function getBundledAudioUrl(req: AiPronunciationRequest): string | null {
+  const key = getPronunciationCacheKey(req);
+  const hash = hashAudioKey(key);
+  return MANIFEST[hash] ?? null;
 }
 
 function setMemCache(key: string, clip: CachedAudio): void {
@@ -115,6 +128,7 @@ async function writeIdbCache(key: string, clip: CachedAudio): Promise<void> {
 }
 
 export async function isAiClipCached(req: AiPronunciationRequest): Promise<boolean> {
+  if (getBundledAudioUrl(req)) return true;
   const key = getPronunciationCacheKey(req);
   if (memCache.has(key)) return true;
   const hit = await readIdbCache(key);
@@ -153,12 +167,74 @@ export function stopAllAramaicAudio(): void {
   }
 }
 
+function attachAndPlay(
+  audioEl: HTMLAudioElement,
+  slow: boolean,
+  runId: number,
+  fromCache: boolean,
+  objectUrl: string | null,
+  options: AiPlayOptions
+): Promise<boolean> {
+  audioEl.playbackRate = slow ? 0.72 : 1.0;
+  activeObjectUrl = objectUrl;
+  activeAudioEl = audioEl;
+
+  const cleanup = () => {
+    if (activeAudioEl === audioEl) {
+      activeAudioEl = null;
+    }
+    if (objectUrl && activeObjectUrl === objectUrl) {
+      URL.revokeObjectURL(objectUrl);
+      activeObjectUrl = null;
+    }
+  };
+
+  audioEl.onended = () => {
+    cleanup();
+    if (runId === activeRunId) {
+      options.onEnd?.();
+    }
+  };
+
+  audioEl.onerror = () => {
+    cleanup();
+    if (runId === activeRunId) {
+      options.onError?.('Não foi possível reproduzir este áudio.');
+    }
+  };
+
+  return audioEl.play().then(
+    () => {
+      if (runId === activeRunId) {
+        options.onStart?.(fromCache);
+      }
+      return true;
+    },
+    () => {
+      cleanup();
+      if (runId === activeRunId) {
+        options.onError?.('Não foi possível iniciar a reprodução de áudio.');
+      }
+      return false;
+    }
+  );
+}
+
 export async function playAiPronunciation(
   req: AiPronunciationRequest,
   options: AiPlayOptions = {}
 ): Promise<boolean> {
   stopAllAramaicAudio();
   const runId = activeRunId;
+
+  // 1. Check bundled offline MP3 first (instant, zero network, works inside APK!)
+  const bundledUrl = getBundledAudioUrl(req);
+  if (bundledUrl) {
+    const audioEl = new Audio(bundledUrl);
+    return attachAndPlay(audioEl, Boolean(options.slow), runId, true, null, options);
+  }
+
+  // 2. Fallback to dynamic cache + server endpoint only for unbundled future entries
   const key = getPronunciationCacheKey(req);
 
   try {
@@ -180,9 +256,7 @@ export async function playAiPronunciation(
     if (!clip) {
       options.onLoading?.();
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        options.onError?.(
-          'Sem conexão com a internet. A primeira geração de pronúncia por IA requer internet; após ouvida uma vez, fica salva no dispositivo.'
-        );
+        options.onError?.('Sem conexão com a internet para gerar este áudio ainda não incluído offline.');
         return false;
       }
 
@@ -213,11 +287,10 @@ export async function playAiPronunciation(
           const errJson = (await response.json()) as { error?: string };
           serverError = errJson.error ?? '';
         } catch {
-          // non-JSON response (e.g., static hosting without /api/pronounce)
+          // non-JSON response
         }
         options.onError?.(
-          serverError ||
-            'Serviço de pronúncia por IA indisponível neste ambiente. Verifique sua conexão com a internet.'
+          serverError || 'Serviço de pronúncia por IA indisponível neste ambiente.'
         );
         return false;
       }
@@ -244,49 +317,14 @@ export async function playAiPronunciation(
 
     const url = base64ToObjectUrl(clip.audioBase64, clip.mimeType);
     const audioEl = new Audio(url);
-    audioEl.playbackRate = options.slow ? 0.72 : 1.0;
-
-    activeObjectUrl = url;
-    activeAudioEl = audioEl;
-
-    audioEl.onended = () => {
-      if (activeAudioEl === audioEl) {
-        activeAudioEl = null;
-      }
-      if (activeObjectUrl === url) {
-        URL.revokeObjectURL(url);
-        activeObjectUrl = null;
-      }
-      if (runId === activeRunId) {
-        options.onEnd?.();
-      }
-    };
-
-    audioEl.onerror = () => {
-      if (activeAudioEl === audioEl) {
-        activeAudioEl = null;
-      }
-      if (activeObjectUrl === url) {
-        URL.revokeObjectURL(url);
-        activeObjectUrl = null;
-      }
-      if (runId === activeRunId) {
-        options.onError?.('Não foi possível reproduzir o áudio retornado.');
-      }
-    };
-
-    await audioEl.play();
-    if (runId === activeRunId) {
-      options.onStart?.(fromCache);
-    }
-    return true;
+    return attachAndPlay(audioEl, Boolean(options.slow), runId, fromCache, url, options);
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       return false;
     }
     if (runId === activeRunId) {
       options.onError?.(
-        'Não foi possível conectar ao serviço de pronúncia por IA. Verifique sua internet e tente novamente.'
+        'Não foi possível conectar ao serviço de pronúncia por IA.'
       );
     }
     return false;
