@@ -1,4 +1,6 @@
 import { DictionaryEntry, AudioMetadata, DialectTag, ConfidenceLevel } from './types';
+import { DICTIONARY_EXTRA_ENTRIES } from './dictionary-extra';
+import { DICTIONARY_EXTRA_ENTRIES_2 } from './dictionary-extra-2';
 
 function makeAudio(
   ipa: string,
@@ -21,7 +23,7 @@ function makeAudio(
   };
 }
 
-export const DICTIONARY_ENTRIES: DictionaryEntry[] = [
+const RAW_DICTIONARY_ENTRIES: DictionaryEntry[] = [
   // SAUDAÇÕES
   {
     id: 'shlam',
@@ -1732,7 +1734,67 @@ export const DICTIONARY_ENTRIES: DictionaryEntry[] = [
     sourceAttribution: 'CAL (mll)',
     attestation: 'atestado_em_qumran',
   },
+  ...DICTIONARY_EXTRA_ENTRIES,
+  ...DICTIONARY_EXTRA_ENTRIES_2,
 ];
+
+const NUMBER_SORT_ORDER: Record<string, number> = {
+  // Cardinais
+  had: 1,
+  tren: 2,
+  tlat: 3,
+  arba: 4,
+  hamsha: 5,
+  shitta: 6,
+  sheba: 7,
+  temanya: 8,
+  tisha: 9,
+  asra: 10,
+  hadsar: 11,
+  treysar: 12,
+  telatsar: 13,
+  arbatsar: 14,
+  esrin: 20,
+  telatin: 30,
+  arbain: 40,
+  hamshin: 50,
+  shittin: 60,
+  shabin: 70,
+  temanin: 80,
+  tishin: 90,
+  mea: 100,
+  alap: 1000,
+  ribbo: 10000,
+  // Ordinais
+  qadmay: 10001,
+  tinyan: 10002,
+  telitay: 10003,
+  rebia: 10004,
+  // Frações e conjuntos
+  palga: 20001,
+  zog: 20002,
+  // Pesos, moedas e medidas
+  sheqel: 30001,
+  teqel: 30002,
+  mina: 30003,
+  ammah: 30004,
+  kura: 30005,
+};
+
+function orderNumberEntries(entries: DictionaryEntry[]): DictionaryEntry[] {
+  const firstNumberIdx = entries.findIndex((e) => e.category === 'Números');
+  if (firstNumberIdx === -1) return entries;
+
+  const numbers = entries
+    .filter((e) => e.category === 'Números')
+    .sort((a, b) => (NUMBER_SORT_ORDER[a.id] ?? 99999) - (NUMBER_SORT_ORDER[b.id] ?? 99999));
+
+  const before = entries.slice(0, firstNumberIdx).filter((e) => e.category !== 'Números');
+  const after = entries.slice(firstNumberIdx).filter((e) => e.category !== 'Números');
+  return [...before, ...numbers, ...after];
+}
+
+export const DICTIONARY_ENTRIES: DictionaryEntry[] = orderNumberEntries(RAW_DICTIONARY_ENTRIES);
 
 export const DICTIONARY_CATEGORIES = [
   'Todas',

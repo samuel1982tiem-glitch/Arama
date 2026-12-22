@@ -1,9 +1,10 @@
-import { useState } from 'react';
-import { Check, X, RotateCcw } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Check, X, RotateCcw, Keyboard } from 'lucide-react';
 import { ExerciseItem } from '../data/types';
 import { isAnswerAccepted } from '../lib/storage';
 import { AramaicText } from './AramaicText';
 import { AudioNotice } from './AudioNotice';
+import { AramaicKeyboard, hasAramaicChars } from './AramaicKeyboard';
 
 interface ExerciseRunnerProps {
   items: ExerciseItem[];
@@ -24,6 +25,7 @@ export function ExerciseRunner({
   const [correctCount, setCorrectCount] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [textInput, setTextInput] = useState('');
+  const [fillTypingMode, setFillTypingMode] = useState(false);
   const [chosenTiles, setChosenTiles] = useState<string[]>([]);
   const [matchingLeft, setMatchingLeft] = useState<string | null>(null);
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
@@ -32,6 +34,7 @@ export function ExerciseRunner({
     correct: boolean;
     message: string;
   } | null>(null);
+  const textInputRef = useRef<HTMLInputElement | null>(null);
 
   if (items.length === 0) {
     return null;
@@ -126,6 +129,7 @@ export function ExerciseRunner({
     setIndex((i) => i + 1);
     setSelectedOption(null);
     setTextInput('');
+    setFillTypingMode(false);
     setChosenTiles([]);
     setMatchingLeft(null);
     setMatchedIds([]);
@@ -185,60 +189,145 @@ export function ExerciseRunner({
         )}
 
         {item.type === 'listening_phonetic' && item.audio && (
-          <AudioNotice audio={item.audio} compact={false} />
+          <AudioNotice
+            audio={item.audio}
+            aramaicPointed={item.aramaicPromptPointed}
+            aramaicUnpointed={item.aramaicPromptUnpointed}
+            transliteration={item.translitHint}
+            compact={false}
+          />
         )}
 
         {/* Multiple choice / letter recognition / fill_blank / listening_phonetic */}
         {(item.type === 'multiple_choice' ||
           item.type === 'letter_recognition' ||
-          item.type === 'fill_blank' ||
+          (item.type === 'fill_blank' && !fillTypingMode) ||
           item.type === 'listening_phonetic') &&
           item.options && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {item.options.map((opt) => {
-                const isSelected = selectedOption === opt;
-                const isCorrectOpt = feedback && opt === item.correctAnswer;
-                const isWrongSelected = feedback && isSelected && !feedback.correct;
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {item.options.map((opt) => {
+                  const isSelected = selectedOption === opt;
+                  const isCorrectOpt = feedback && opt === item.correctAnswer;
+                  const isWrongSelected = feedback && isSelected && !feedback.correct;
 
-                let cls =
-                  'bg-[#f7f7f5] dark:bg-[#202421] border-[#e4e4e0] dark:border-[#2d322e] text-[#171816] dark:text-[#eceeeb] hover:border-[#1e40af] dark:hover:border-[#60a5fa]';
-                if (isCorrectOpt) {
-                  cls =
-                    'bg-[#ecfdf5] dark:bg-[#0f291e] border-[#166534] dark:border-[#4ade80] text-[#14532d] dark:text-[#bbf7d0]';
-                } else if (isWrongSelected) {
-                  cls =
-                    'bg-[#fef2f2] dark:bg-[#2a1414] border-[#991b1b] dark:border-[#f87171] text-[#7f1d1d] dark:text-[#fecaca]';
-                }
+                  let cls =
+                    'bg-[#f7f7f5] dark:bg-[#202421] border-[#e4e4e0] dark:border-[#2d322e] text-[#171816] dark:text-[#eceeeb] hover:border-[#1e40af] dark:hover:border-[#60a5fa]';
+                  if (isCorrectOpt) {
+                    cls =
+                      'bg-[#ecfdf5] dark:bg-[#0f291e] border-[#166534] dark:border-[#4ade80] text-[#14532d] dark:text-[#bbf7d0]';
+                  } else if (isWrongSelected) {
+                    cls =
+                      'bg-[#fef2f2] dark:bg-[#2a1414] border-[#991b1b] dark:border-[#f87171] text-[#7f1d1d] dark:text-[#fecaca]';
+                  }
 
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    disabled={Boolean(feedback)}
-                    onClick={() => handleOptionCheck(opt)}
-                    className={`min-h-[48px] px-4 py-3 rounded-lg border text-left transition-colors cursor-pointer disabled:cursor-default ${cls} ${
-                      item.optionsAreAramaic ? 'font-aramaic text-2xl text-right' : 'text-sm font-medium'
-                    }`}
-                    dir={item.optionsAreAramaic ? 'rtl' : 'ltr'}
-                  >
-                    {opt}
-                  </button>
-                );
-              })}
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      disabled={Boolean(feedback)}
+                      onClick={() => handleOptionCheck(opt)}
+                      className={`min-h-[48px] px-4 py-3 rounded-lg border text-left transition-colors cursor-pointer disabled:cursor-default ${cls} ${
+                        item.optionsAreAramaic ? 'font-aramaic text-2xl text-right' : 'text-sm font-medium'
+                      }`}
+                      dir={item.optionsAreAramaic ? 'rtl' : 'ltr'}
+                    >
+                      {opt}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {item.type === 'fill_blank' && !feedback && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTextInput('');
+                    setFillTypingMode(true);
+                  }}
+                  className="text-xs font-medium text-[#1e40af] dark:text-[#60a5fa] hover:underline inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Keyboard className="w-3.5 h-3.5" />
+                  <span>Prefere digitar a resposta com o teclado aramaico?</span>
+                </button>
+              )}
             </div>
           )}
+
+        {/* Fill-blank typing mode with virtual Aramaic keyboard */}
+        {item.type === 'fill_blank' && fillTypingMode && (
+          <form onSubmit={handleTranslationSubmit} className="space-y-3">
+            <input
+              ref={textInputRef}
+              type="text"
+              dir={hasAramaicChars(textInput) ? 'rtl' : 'ltr'}
+              value={textInput}
+              disabled={Boolean(feedback)}
+              onChange={(e) => setTextInput(e.target.value)}
+              placeholder="Digite a palavra que completa a lacuna..."
+              className={`w-full min-h-[48px] px-4 py-2.5 rounded-lg border border-[#d6d6d0] dark:border-[#343a36] bg-[#f7f7f5] dark:bg-[#121413] text-[#171816] dark:text-[#eceeeb] placeholder:text-[#7c807a] focus:border-[#1e40af] dark:focus:border-[#60a5fa] outline-none ${
+                hasAramaicChars(textInput) ? 'font-aramaic text-2xl' : 'text-sm'
+              }`}
+            />
+            {!feedback && (
+              <AramaicKeyboard
+                key={`kb-fill-${item.id}`}
+                value={textInput}
+                onChange={setTextInput}
+                inputRef={textInputRef}
+                disabled={Boolean(feedback)}
+                defaultOpen
+              />
+            )}
+            {!feedback && (
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={!textInput.trim()}
+                  className="min-h-[44px] px-5 py-2 rounded-lg bg-[#1e40af] text-white text-sm font-medium hover:bg-[#1d4ed8] disabled:opacity-40 cursor-pointer"
+                >
+                  Verificar resposta
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTextInput('');
+                    setFillTypingMode(false);
+                  }}
+                  className="min-h-[44px] px-3 py-2 text-xs font-medium text-[#5b5e58] dark:text-[#9ba09a] hover:text-[#171816] dark:hover:text-[#eceeeb] cursor-pointer"
+                >
+                  Voltar às opções
+                </button>
+              </div>
+            )}
+          </form>
+        )}
 
         {/* Translation input */}
         {item.type === 'translation' && (
           <form onSubmit={handleTranslationSubmit} className="space-y-3">
             <input
+              ref={textInputRef}
               type="text"
+              dir={hasAramaicChars(textInput) ? 'rtl' : 'ltr'}
               value={textInput}
               disabled={Boolean(feedback)}
               onChange={(e) => setTextInput(e.target.value)}
               placeholder="Digite sua resposta em português, transliteração ou aramaico..."
-              className="w-full min-h-[48px] px-4 py-2.5 rounded-lg border border-[#d6d6d0] dark:border-[#343a36] bg-[#f7f7f5] dark:bg-[#121413] text-sm text-[#171816] dark:text-[#eceeeb] placeholder:text-[#7c807a] focus:border-[#1e40af] dark:focus:border-[#60a5fa] outline-none"
+              className={`w-full min-h-[48px] px-4 py-2.5 rounded-lg border border-[#d6d6d0] dark:border-[#343a36] bg-[#f7f7f5] dark:bg-[#121413] text-[#171816] dark:text-[#eceeeb] placeholder:text-[#7c807a] focus:border-[#1e40af] dark:focus:border-[#60a5fa] outline-none ${
+                hasAramaicChars(textInput) ? 'font-aramaic text-2xl' : 'text-sm'
+              }`}
             />
+            {!feedback && (
+              <AramaicKeyboard
+                key={`kb-tr-${item.id}`}
+                value={textInput}
+                onChange={setTextInput}
+                inputRef={textInputRef}
+                disabled={Boolean(feedback)}
+                defaultOpen={item.prompt.toLowerCase().includes('para o aramaico')}
+              />
+            )}
             {!feedback && (
               <button
                 type="submit"

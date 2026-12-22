@@ -294,7 +294,13 @@ export function LessonPlayer({
                         {ex.grammarNote}
                       </p>
                     )}
-                    <AudioNotice audio={ex.audio} compact />
+                    <AudioNotice
+                      audio={ex.audio}
+                      aramaicPointed={ex.aramaicPointed}
+                      aramaicUnpointed={ex.aramaicUnpointed}
+                      transliteration={ex.transliteration}
+                      compact
+                    />
                   </div>
                 ))}
               </div>

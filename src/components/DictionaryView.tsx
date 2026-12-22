@@ -12,7 +12,7 @@ interface DictionaryViewProps {
   onToggleBookmark: (id: string) => void;
 }
 
-const HEB_ALPHABET_FILTERS = ['Todas', 'א', 'ב', 'ג', 'ד', 'ה', 'ז', 'ח', 'ט', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'ק', 'ר', 'ש', 'ת'];
+const HEB_ALPHABET_FILTERS = ['Todas', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ', 'ק', 'ר', 'ש', 'ת'];
 
 export function DictionaryView({
   showVowels,
@@ -219,7 +219,12 @@ export function DictionaryView({
                 <span>Categoria: <strong className="text-[#171816] dark:text-[#eceeeb]">{selected.category}</strong></span>
               </div>
 
-              <AudioNotice audio={selected.audio} />
+              <AudioNotice
+                audio={selected.audio}
+                aramaicPointed={selected.aramaicPointed}
+                aramaicUnpointed={selected.aramaicUnpointed}
+                transliteration={selected.transliteration}
+              />
 
               {selected.forms && selected.forms.length > 0 && (
                 <div className="space-y-2">

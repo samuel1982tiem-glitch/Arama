@@ -1,57 +1,185 @@
-import { useRef, useState } from 'react';
-import { Play, Pause, Volume2, VolumeX, ChevronDown, ChevronUp } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Play, Pause, Square, Volume2, Loader2, ChevronDown, ChevronUp, Wifi } from 'lucide-react';
 import { AudioMetadata, CONFIDENCE_LABELS } from '../data/types';
+import {
+  isAiClipCached,
+  playAiPronunciation,
+  stopAllAramaicAudio,
+} from '../lib/aramaicSpeech';
 
 interface AudioNoticeProps {
   audio: AudioMetadata;
+  aramaicPointed?: string;
+  aramaicUnpointed?: string;
+  transliteration?: string;
   compact?: boolean;
 }
 
-export function AudioNotice({ audio, compact = false }: AudioNoticeProps) {
+type ActiveState = 'idle' | 'loading' | 'playing_bundled' | 'playing_ai';
+
+export function AudioNotice({
+  audio,
+  aramaicPointed,
+  aramaicUnpointed,
+  transliteration,
+  compact = false,
+}: AudioNoticeProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const [state, setState] = useState<ActiveState>('idle');
+  const [slow, setSlow] = useState(false);
   const [showMeta, setShowMeta] = useState(false);
+  const [isCached, setIsCached] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const hasBundledAudio = Boolean(audio.bundledAudioUrl);
 
-  const togglePlay = () => {
+  const request = useMemo(
+    () => ({
+      aramaicPointed,
+      aramaicUnpointed,
+      transliteration,
+      ipa: audio.ipa,
+      dialect: audio.dialect,
+    }),
+    [aramaicPointed, aramaicUnpointed, transliteration, audio.ipa, audio.dialect]
+  );
+
+  useEffect(() => {
+    let active = true;
+    setState('idle');
+    setErrorMsg(null);
+    if (!hasBundledAudio) {
+      void isAiClipCached(request).then((hit) => {
+        if (active) setIsCached(hit);
+      });
+    }
+    return () => {
+      active = false;
+      stopAllAramaicAudio();
+    };
+  }, [hasBundledAudio, request]);
+
+  const toggleBundled = () => {
     const el = audioRef.current;
     if (!el) return;
-    if (playing) {
+    if (state === 'playing_bundled') {
       el.pause();
-      setPlaying(false);
+      setState('idle');
     } else {
-      el.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+      stopAllAramaicAudio();
+      el.playbackRate = slow ? 0.72 : 1.0;
+      el.play()
+        .then(() => setState('playing_bundled'))
+        .catch(() => setState('idle'));
     }
+  };
+
+  const toggleAi = async () => {
+    if (state === 'playing_ai' || state === 'loading') {
+      stopAllAramaicAudio();
+      setState('idle');
+      return;
+    }
+
+    setErrorMsg(null);
+    audioRef.current?.pause();
+
+    await playAiPronunciation(request, {
+      slow,
+      onLoading: () => setState('loading'),
+      onStart: () => {
+        setState('playing_ai');
+        setIsCached(true);
+      },
+      onEnd: () => setState((s) => (s === 'playing_ai' ? 'idle' : s)),
+      onError: (msg) => {
+        setState('idle');
+        setErrorMsg(msg);
+      },
+    });
   };
 
   return (
     <div className="rounded-lg bg-[#f2f2ee] dark:bg-[#1e221f] border border-[#e4e4e0] dark:border-[#2d322e] p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           {hasBundledAudio ? (
             <>
               <audio
                 ref={audioRef}
                 src={audio.bundledAudioUrl ?? undefined}
-                onEnded={() => setPlaying(false)}
+                onEnded={() => setState('idle')}
                 preload="none"
               />
               <button
                 type="button"
-                onClick={togglePlay}
-                className="min-h-[40px] px-3 py-1.5 rounded-md bg-[#1e40af] text-white text-xs font-medium flex items-center gap-1.5 hover:bg-[#1d4ed8] transition-colors cursor-pointer shrink-0"
+                onClick={toggleBundled}
+                className="min-h-[36px] px-3 py-1.5 rounded-md bg-[#1e40af] text-white text-xs font-medium flex items-center gap-1.5 hover:bg-[#1d4ed8] transition-colors cursor-pointer shrink-0"
               >
-                {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                <span>{playing ? 'Pausar' : 'Ouvir offline'}</span>
+                {state === 'playing_bundled' ? (
+                  <Pause className="w-3.5 h-3.5" />
+                ) : (
+                  <Play className="w-3.5 h-3.5" />
+                )}
+                <span>{state === 'playing_bundled' ? 'Pausar' : 'Ouvir offline'}</span>
               </button>
               <Volume2 className="w-3.5 h-3.5 text-[#5b5e58] dark:text-[#9ba09a] shrink-0" />
             </>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5b5e58] dark:text-[#9ba09a]">
-              <VolumeX className="w-3.5 h-3.5 shrink-0" />
-              <span>Áudio acadêmico ainda não incluído</span>
-            </span>
+            <>
+              <button
+                type="button"
+                onClick={() => void toggleAi()}
+                title="Gerar e reproduzir pronúncia em aramaico por inteligência artificial (requer internet na primeira reprodução)"
+                className={`min-h-[36px] px-3 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                  state === 'playing_ai' || state === 'loading'
+                    ? 'bg-[#171816] text-white dark:bg-[#eceeeb] dark:text-[#101211]'
+                    : 'bg-[#1e40af] text-white hover:bg-[#1d4ed8]'
+                }`}
+              >
+                {state === 'loading' ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : state === 'playing_ai' ? (
+                  <Square className="w-3 h-3 fill-current" />
+                ) : (
+                  <Volume2 className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {state === 'loading'
+                    ? 'Gerando...'
+                    : state === 'playing_ai'
+                    ? 'Parar'
+                    : 'Ouvir (IA)'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSlow((v) => !v)}
+                aria-pressed={slow}
+                title="Alternar velocidade lenta para estudo"
+                className={`min-h-[36px] px-2.5 py-1.5 rounded-md border text-xs font-medium transition-colors cursor-pointer shrink-0 ${
+                  slow
+                    ? 'border-[#1e40af] bg-[#eff6ff] text-[#1e40af] dark:bg-[#172554] dark:border-[#60a5fa] dark:text-[#bfdbfe]'
+                    : 'border-[#d6d6d0] dark:border-[#343a36] bg-transparent text-[#5b5e58] dark:text-[#9ba09a] hover:bg-[#e7e7e2] dark:hover:bg-[#282d29]'
+                }`}
+              >
+                {slow ? '0.7×' : '1.0×'}
+              </button>
+
+              {!compact && (
+                <span className="inline-flex items-center gap-1 text-[11px] text-[#5b5e58] dark:text-[#9ba09a]">
+                  {isCached ? (
+                    <span>Salvo no dispositivo</span>
+                  ) : (
+                    <>
+                      <Wifi className="w-3 h-3 shrink-0" />
+                      <span>Requer internet na 1ª vez</span>
+                    </>
+                  )}
+                </span>
+              )}
+            </>
           )}
         </div>
 
@@ -64,6 +192,12 @@ export function AudioNotice({ audio, compact = false }: AudioNoticeProps) {
           {showMeta ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </button>
       </div>
+
+      {errorMsg && (
+        <p className="mt-2 text-xs text-[#b45309] dark:text-[#fbbf24] leading-relaxed">
+          {errorMsg}
+        </p>
+      )}
 
       <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
         <span className="font-mono text-xs text-[#171816] dark:text-[#eceeeb]">
@@ -102,8 +236,8 @@ export function AudioNotice({ audio, compact = false }: AudioNoticeProps) {
             <dd className="font-medium text-[#171816] dark:text-[#eceeeb]">{audio.pronunciationBasis}</dd>
           </div>
           {!hasBundledAudio && (
-            <div className="sm:col-span-2 pt-1 text-[#5b5e58] dark:text-[#9ba09a]">
-              Nenhuma voz moderna de hebraico, árabe ou siríaco é substituída como se fosse aramaico galileu do século I.
+            <div className="sm:col-span-2 pt-1 text-[#5b5e58] dark:text-[#9ba09a] leading-relaxed">
+              Áudio gerado sob demanda por IA de voz (Gemini TTS) guiada pela escrita aramaica vocalizada, transliteração acadêmica e dialeto histórico. Requer conexão com a internet na primeira reprodução; após gerado, o clipe fica salvo no dispositivo para uso offline. Não se trata de gravação histórica original.
             </div>
           )}
           {audio.speakerAttribution && (

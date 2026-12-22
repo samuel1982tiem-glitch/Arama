@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Check, X, RotateCcw } from 'lucide-react';
 import { TRANSLATION_EXERCISES } from '../data/translation';
 import { RevisionItem, ATTESTATION_LABELS } from '../data/types';
 import { isAnswerAccepted } from '../lib/storage';
 import { AramaicText, AramaicBlock } from './AramaicText';
+import { AramaicKeyboard, hasAramaicChars } from './AramaicKeyboard';
 
 interface PracticeViewProps {
   showVowels: boolean;
@@ -25,6 +26,7 @@ export function PracticeView({
   const [tilesChosen, setTilesChosen] = useState<string[]>([]);
   const [checked, setChecked] = useState<{ correct: boolean; message?: string } | null>(null);
   const [revealRevision, setRevealRevision] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   const exercises = TRANSLATION_EXERCISES.filter((e) => e.direction === tab);
   const current = exercises.length > 0 ? exercises[idx % exercises.length] : null;
@@ -218,17 +220,31 @@ export function PracticeView({
           {(tab === 'arc_to_pt' || tab === 'pt_to_arc') && (
             <form onSubmit={handleCheckTranslation} className="space-y-3">
               <input
+                ref={inputRef}
                 type="text"
+                dir={hasAramaicChars(input) ? 'rtl' : 'ltr'}
                 value={input}
                 disabled={Boolean(checked)}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={
                   tab === 'pt_to_arc'
-                    ? 'Digite em transliteração ou escrita aramaica...'
+                    ? 'Digite em transliteração ou use o teclado aramaico...'
                     : 'Digite a tradução em português...'
                 }
-                className="w-full min-h-[48px] px-4 py-2 rounded-lg border border-[#d6d6d0] dark:border-[#343a36] bg-[#f7f7f5] dark:bg-[#121413] text-sm text-[#171816] dark:text-[#eceeeb] outline-none focus:border-[#1e40af] dark:focus:border-[#60a5fa]"
+                className={`w-full min-h-[48px] px-4 py-2 rounded-lg border border-[#d6d6d0] dark:border-[#343a36] bg-[#f7f7f5] dark:bg-[#121413] text-[#171816] dark:text-[#eceeeb] outline-none focus:border-[#1e40af] dark:focus:border-[#60a5fa] ${
+                  hasAramaicChars(input) ? 'font-aramaic text-2xl' : 'text-sm'
+                }`}
               />
+              {tab === 'pt_to_arc' && !checked && (
+                <AramaicKeyboard
+                  key={`kb-practice-${current.id}`}
+                  value={input}
+                  onChange={setInput}
+                  inputRef={inputRef}
+                  disabled={Boolean(checked)}
+                  defaultOpen
+                />
+              )}
               {!checked && (
                 <button
                   type="submit"

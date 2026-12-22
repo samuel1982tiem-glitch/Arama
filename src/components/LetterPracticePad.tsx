@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, PointerEvent } from 'react';
-import { Eraser, Eye, EyeOff } from 'lucide-react';
+import { Eraser, Eye, EyeOff, Volume2, Loader2 } from 'lucide-react';
 import { ARAMAIC_ALPHABET } from '../data/alphabet';
+import { playAiPronunciation, stopAllAramaicAudio } from '../lib/aramaicSpeech';
 
 export function LetterPracticePad() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [showGuide, setShowGuide] = useState(true);
   const [hasInk, setHasInk] = useState(false);
+  const [audioStatus, setAudioStatus] = useState<'idle' | 'loading' | 'playing'>('idle');
+  const [audioError, setAudioError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
@@ -187,14 +190,63 @@ export function LetterPracticePad() {
             {letter.galileanNote}
           </p>
 
-          <div className="pt-2 border-t border-[#e4e4e0] dark:border-[#282c29] flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <div className="pt-2 border-t border-[#e4e4e0] dark:border-[#282c29] flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
             <span className="text-[#5b5e58] dark:text-[#9ba09a]">Exemplo:</span>
             <span lang="arc" dir="rtl" className="font-aramaic text-xl text-[#171816] dark:text-[#eceeeb]">
               {letter.exampleAramaicPointed}
             </span>
             <span className="font-mono text-[#1e40af] dark:text-[#60a5fa]">{letter.exampleTranslit}</span>
             <span className="text-[#3d403b] dark:text-[#c7cbc5]">({letter.exampleMeaning})</span>
+            <button
+              type="button"
+              onClick={() => {
+                if (audioStatus === 'playing' || audioStatus === 'loading') {
+                  stopAllAramaicAudio();
+                  setAudioStatus('idle');
+                  return;
+                }
+                setAudioError(null);
+                void playAiPronunciation(
+                  {
+                    aramaicPointed: letter.exampleAramaicPointed,
+                    aramaicUnpointed: letter.exampleAramaicUnpointed,
+                    transliteration: letter.exampleTranslit,
+                    ipa: letter.audio.ipa,
+                    dialect: letter.audio.dialect,
+                  },
+                  {
+                    onLoading: () => setAudioStatus('loading'),
+                    onStart: () => setAudioStatus('playing'),
+                    onEnd: () => setAudioStatus('idle'),
+                    onError: (msg) => {
+                      setAudioStatus('idle');
+                      setAudioError(msg);
+                    },
+                  }
+                );
+              }}
+              title="Ouvir pronúncia por IA (requer internet na 1ª vez)"
+              className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#d6d6d0] dark:border-[#343a36] bg-[#f7f7f5] dark:bg-[#1e221f] text-[#1e40af] dark:text-[#60a5fa] hover:bg-[#eff6ff] dark:hover:bg-[#172554] transition-colors cursor-pointer"
+            >
+              {audioStatus === 'loading' ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Volume2 className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {audioStatus === 'loading'
+                  ? 'Gerando...'
+                  : audioStatus === 'playing'
+                  ? 'Parar'
+                  : 'Ouvir (IA)'}
+              </span>
+            </button>
           </div>
+          {audioError && (
+            <p className="text-[11px] text-[#b45309] dark:text-[#fbbf24] leading-relaxed">
+              {audioError}
+            </p>
+          )}
         </div>
       </div>
     </div>
