@@ -5,9 +5,10 @@ import { hashAudioKey, makeAudioLookupKey } from './audioKey';
  * Aramaic pronunciation playback client.
  *
  * Resolution order (offline-first):
- * 1. Pre-generated bundled MP3 clip in `/public/audio/generated/` (640 clips
- *    covering the entire alphabet, lessons, exercises, and 593 dictionary
- *    entries — ~1.9 MB total, 100% offline inside web and Android APK).
+ * 1. Pre-generated bundled MP3 clip packed in `audio-bundle/arama-audio.zip`
+ *    (640 clips covering the entire alphabet, lessons, exercises, and 593
+ *    dictionary entries — ~1.7 MB zipped, served in dev and extracted into
+ *    `dist/audio/generated/` on build for 100% offline web and Android APK).
  * 2. Local memory + IndexedDB cache for any dynamic server-generated clips.
  * 3. Optional server-side Gemini TTS endpoint (`POST /api/pronounce`) only for
  *    future entries not yet bundled in `audio-manifest.json`.

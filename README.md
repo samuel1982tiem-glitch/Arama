@@ -18,8 +18,9 @@
 - **Teclado virtual aramaico (RTL):** integrado às telas de prática de tradução e exercícios de preenchimento para facilitar a digitação em dispositivos sem teclado hebraico/aramaico configurado.
 - **Prática e tradução offline** com fila de revisão espaçada, tradução PT ↔ Aramaico, montagem de frases em RTL e notas de incerteza.
 - **Gramática histórica** com alternância de sinais vocálicos pedagógicos (*niqqud*) e transliteração.
-- **Pronúncia por IA empacotada 100% offline (640 áudios MP3, ~1,9 MB):**
-  - Todas as palavras do **dicionário**, **alfabeto**, **exemplos das lições** e **exercícios fonéticos** já vêm com áudio MP3 pré-gerado por **Gemini 3.8 Flash TTS** dentro de `public/audio/generated/`, mapeado via `src/data/audio-manifest.json`.
+- **Pronúncia por IA empacotada 100% offline (640 áudios MP3, ~1,7 MB em arquivo único):**
+  - Todas as palavras do **dicionário**, **alfabeto**, **exemplos das lições** e **exercícios fonéticos** já vêm com áudio MP3 pré-gerado por **Gemini 3.8 Flash TTS**, compactado em um único arquivo `audio-bundle/arama-audio.zip` e mapeado via `src/data/audio-manifest.json`.
+  - No modo desenvolvimento, o Vite serve os clipes diretamente do `.zip` em memória; no build (`npm run build`) e no workflow do GitHub Actions, o pacote é extraído automaticamente para `dist/audio/generated/`.
   - Funciona **completamente offline** no navegador e dentro do **APK Android (`Arama.apk`)** — sem precisar de servidor externo nem conexão com a internet.
   - Controle de velocidade (`1.0×` / `0.7×`) para estudo detalhado.
   - **Transparência histórica:** os clipes são claramente identificados como reconstrução pré-gerada por inteligência artificial (orientada pela escrita vocalizada, transliteração acadêmica e dialeto), nunca como gravação histórica original. Gravações acadêmicas licenciadas futuras em `public/audio/` continuam tendo prioridade automática.
@@ -30,7 +31,7 @@
 ## Stack técnica
 
 - **Frontend:** React 19 + TypeScript + Vite 8 + Tailwind CSS v4 (exportação estática em `dist/`)
-- **Áudio offline empacotado:** 640 clipes MP3 mono 24 kHz / 24 kbps (`public/audio/generated/`, ~1,9 MB total) gerados via `scripts/generate-batched-offline-audio.ts`
+- **Áudio offline empacotado:** 640 clipes MP3 mono 24 kHz / 24 kbps compactados em `audio-bundle/arama-audio.zip` (~1,7 MB, gerados via `scripts/generate-batched-offline-audio.ts`) e extraídos automaticamente em `dist/audio/generated/`
 - **Backend opcional (web):** Express (`server.ts`) + `@google/genai` (rota `/api/pronounce` para termos futuros não empacotados)
 - **Android:** Capacitor 7 (`capacitor.config.json`) para Android WebView
 - **CI/CD:** GitHub Actions para geração automática do APK Debug (`Arama.apk`)
@@ -54,7 +55,7 @@ npm start
 
 ## Build Android (APK)
 
-O workflow em `.github/workflows/android-build.yml` compila o bundle estático (incluindo os 640 MP3s de `public/audio/generated/`), copia os ícones pré-gerados em `android-res/` (regeneráveis localmente com `bash scripts/generate-android-icons.sh`), sincroniza o Capacitor 7 e publica o artefato **`Arama`** contendo **`Arama.apk`**.
+O workflow em `.github/workflows/android-build.yml` compila o bundle estático, extrai automaticamente `audio-bundle/arama-audio.zip` (640 MP3s) para `dist/audio/generated/`, copia os ícones pré-gerados em `android-res/` (regeneráveis localmente com `bash scripts/generate-android-icons.sh`), sincroniza o Capacitor 7 e publica o artefato **`Arama`** contendo **`Arama.apk`**.
 
 Como os áudios já estão incluídos no APK, **não é necessária internet nem servidor externo** para ouvir as pronúncias no celular.
 

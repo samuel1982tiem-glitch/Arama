@@ -50,6 +50,14 @@ jobs:
       - name: Build static web bundle (dist/)
         run: npm run build
 
+      - name: Extract offline audio bundle into dist/
+        run: |
+          if [ -f audio-bundle/arama-audio.zip ]; then
+            mkdir -p dist/audio/generated
+            unzip -q -o audio-bundle/arama-audio.zip -d dist/audio/generated
+            echo "Audio clips ready in dist/audio/generated: $(ls -1 dist/audio/generated/*.mp3 | wc -l)"
+          fi
+
       - name: Install Capacitor 7 CLI and Android platform
         run: npm install --prefer-offline --no-save --no-audit --no-fund @capacitor/core@7.6.11 @capacitor/cli@7.6.11 @capacitor/android@7.6.11
 
