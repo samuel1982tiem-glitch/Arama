@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, PointerEvent } from 'react';
-import { Eraser, Eye, EyeOff, Volume2, Loader2 } from 'lucide-react';
+import { Eraser, Eye, EyeOff, Volume2 } from 'lucide-react';
 import { ARAMAIC_ALPHABET } from '../data/alphabet';
-import { playAiPronunciation, stopAllAramaicAudio } from '../lib/aramaicSpeech';
+import { playOfflinePronunciation, stopAllAramaicAudio } from '../lib/aramaicSpeech';
 
 export function LetterPracticePad() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [showGuide, setShowGuide] = useState(true);
   const [hasInk, setHasInk] = useState(false);
-  const [audioStatus, setAudioStatus] = useState<'idle' | 'loading' | 'playing'>('idle');
+  const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
@@ -200,13 +200,13 @@ export function LetterPracticePad() {
             <button
               type="button"
               onClick={() => {
-                if (audioStatus === 'playing' || audioStatus === 'loading') {
+                if (audioPlaying) {
                   stopAllAramaicAudio();
-                  setAudioStatus('idle');
+                  setAudioPlaying(false);
                   return;
                 }
                 setAudioError(null);
-                void playAiPronunciation(
+                void playOfflinePronunciation(
                   {
                     aramaicPointed: letter.exampleAramaicPointed,
                     aramaicUnpointed: letter.exampleAramaicUnpointed,
@@ -215,31 +215,20 @@ export function LetterPracticePad() {
                     dialect: letter.audio.dialect,
                   },
                   {
-                    onLoading: () => setAudioStatus('loading'),
-                    onStart: () => setAudioStatus('playing'),
-                    onEnd: () => setAudioStatus('idle'),
+                    onStart: () => setAudioPlaying(true),
+                    onEnd: () => setAudioPlaying(false),
                     onError: (msg) => {
-                      setAudioStatus('idle');
+                      setAudioPlaying(false);
                       setAudioError(msg);
                     },
                   }
                 );
               }}
-              title="Ouvir pronúncia offline (áudio pré-gerado por IA)"
+              title="Ouvir pronúncia offline"
               className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#d6d6d0] dark:border-[#343a36] bg-[#f7f7f5] dark:bg-[#1e221f] text-[#1e40af] dark:text-[#60a5fa] hover:bg-[#eff6ff] dark:hover:bg-[#172554] transition-colors cursor-pointer"
             >
-              {audioStatus === 'loading' ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Volume2 className="w-3.5 h-3.5" />
-              )}
-              <span>
-                {audioStatus === 'loading'
-                  ? 'Carregando...'
-                  : audioStatus === 'playing'
-                  ? 'Parar'
-                  : 'Ouvir'}
-              </span>
+              <Volume2 className="w-3.5 h-3.5" />
+              <span>{audioPlaying ? 'Parar' : 'Ouvir'}</span>
             </button>
           </div>
           {audioError && (

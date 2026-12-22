@@ -18,21 +18,20 @@
 - **Teclado virtual aramaico (RTL):** integrado às telas de prática de tradução e exercícios de preenchimento para facilitar a digitação em dispositivos sem teclado hebraico/aramaico configurado.
 - **Prática e tradução offline** com fila de revisão espaçada, tradução PT ↔ Aramaico, montagem de frases em RTL e notas de incerteza.
 - **Gramática histórica** com alternância de sinais vocálicos pedagógicos (*niqqud*) e transliteração.
-- **Pronúncia por IA empacotada 100% offline (640 áudios MP3, ~1,7 MB em arquivo único):**
-  - Todas as palavras do **dicionário**, **alfabeto**, **exemplos das lições** e **exercícios fonéticos** já vêm com áudio MP3 pré-gerado por **Gemini 3.8 Flash TTS**, compactado em um único arquivo `audio-bundle/arama-audio.zip` e mapeado via `src/data/audio-manifest.json`.
+- **Pronúncia empacotada 100% offline (640 áudios MP3, ~1,7 MB em arquivo único):**
+  - Todas as palavras do **dicionário**, **alfabeto**, **exemplos das lições** e **exercícios fonéticos** já vêm com áudio MP3 local compactado em um único arquivo `audio-bundle/arama-audio.zip` e mapeado via `src/data/audio-manifest.json`.
   - No modo desenvolvimento, o Vite serve os clipes diretamente do `.zip` em memória; no build (`npm run build`) e no workflow do GitHub Actions, o pacote é extraído automaticamente para `dist/audio/generated/`.
-  - Funciona **completamente offline** no navegador e dentro do **APK Android (`Arama.apk`)** — sem precisar de servidor externo nem conexão com a internet.
+  - Funciona **completamente offline** no navegador e dentro do **APK Android (`Arama.apk`)** — sem servidor externo, sem chamadas de IA em tempo de execução e sem necessidade de internet.
   - Controle de velocidade (`1.0×` / `0.7×`) para estudo detalhado.
-  - **Transparência histórica:** os clipes são claramente identificados como reconstrução pré-gerada por inteligência artificial (orientada pela escrita vocalizada, transliteração acadêmica e dialeto), nunca como gravação histórica original. Gravações acadêmicas licenciadas futuras em `public/audio/` continuam tendo prioridade automática.
-  - *Fallback opcional:* para futuros termos ainda não incluídos no pacote offline, o servidor web (`server.ts`, rota `POST /api/pronounce`) pode gerar áudio sob demanda via internet e salvá-lo em cache local (IndexedDB).
+  - **Transparência histórica:** os clipes são claramente identificados como reconstrução pré-gerada (orientada pela escrita vocalizada, transliteração acadêmica e dialeto), nunca como gravação histórica original. Gravações acadêmicas licenciadas futuras em `public/audio/` continuam tendo prioridade automática.
 - **Sem contas, anúncios ou assinaturas:** progresso salvo localmente em IndexedDB (com fallback em `localStorage`) e backup/restauração em JSON.
 - **Temas claro e escuro** e tour guiado opcional na primeira abertura.
 
 ## Stack técnica
 
 - **Frontend:** React 19 + TypeScript + Vite 8 + Tailwind CSS v4 (exportação estática em `dist/`)
-- **Áudio offline empacotado:** 640 clipes MP3 mono 24 kHz / 24 kbps compactados em `audio-bundle/arama-audio.zip` (~1,7 MB, gerados via `scripts/generate-batched-offline-audio.ts`) e extraídos automaticamente em `dist/audio/generated/`
-- **Backend opcional (web):** Express (`server.ts`) + `@google/genai` (rota `/api/pronounce` para termos futuros não empacotados)
+- **Áudio offline empacotado:** 640 clipes MP3 mono 24 kHz / 24 kbps compactados em `audio-bundle/arama-audio.zip` (~1,7 MB) e extraídos automaticamente em `dist/audio/generated/`
+- **Servidor estático (web):** Express (`server.ts`) servindo o Vite em dev e `dist/` em produção (sem rotas de API ou IA em tempo de execução)
 - **Android:** Capacitor 7 (`capacitor.config.json`) para Android WebView
 - **CI/CD:** GitHub Actions para geração automática do APK Debug (`Arama.apk`)
 
@@ -43,7 +42,7 @@ npm ci
 npm run dev
 ```
 
-O comando `npm run dev` inicia o servidor Express com middleware do Vite na porta `3000`. As 640 pronúncias já vêm empacotadas e funcionam sem configurar nenhuma chave de API. (Configure `GEMINI_API_KEY` apenas se desejar gerar novos áudios sob demanda via `/api/pronounce` ou estender o pacote com `npx tsx scripts/generate-batched-offline-audio.ts`.)
+O comando `npm run dev` inicia o servidor local com middleware do Vite na porta `3000`. As 640 pronúncias já vêm empacotadas e funcionam 100% offline sem configurar nenhuma chave de API. (O script de manutenção `scripts/generate-batched-offline-audio.ts` exige `GEMINI_API_KEY` apenas caso deseje gerar clipes para novos verbetes no futuro.)
 
 Para validar tipos, build estático e iniciar em modo produção:
 
